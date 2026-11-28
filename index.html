@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Pokédex</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a field-guide index. Sticky header, one scrolling view, bottom tab bar, bottom sheet for editing. */
+:root {
+  --bg: #ffffff;
+  --on-bg: #14213d;
+  --on-bg-muted: #53648a;
+  --surface: #ffffff;
+  --ink: #14213d;
+  --muted: #53648a;
+  --line: #cfdbef;
+  --accent: #dc0a2d;
+  --accent-ink: #ffffff;
+  --good: #12853f;
+  --warn: #c75b00;
+  --gold: #8a6a00;
+  --tint: #e9f0fb;
+  --brand: #dc0a2d;
+  --yellow: #ffcb05;
+  --navy: #003a70;
+  --press-bg: #003a70;
+  --press-ink: #ffffff;
+  --font-display: "Bricolage Grotesque", "Trebuchet MS", system-ui, sans-serif;
+  --font-body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+:root[data-bg="blue"] {
+  --bg: #2a6bbf;
+  --on-bg: #ffffff;
+  --on-bg-muted: #e3edfb;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body { background: var(--bg); color: var(--ink); font: 16px/1.45 var(--font-body); -webkit-text-size-adjust: 100%; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; }
+.num { font-variant-numeric: tabular-nums; }
+
+header.top { position: sticky; top: 0; z-index: 5; background: var(--brand); color: #fff; border-bottom: 4px solid var(--yellow); padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+header.top h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.01em; display: flex; align-items: center; gap: 10px; }
+.ball { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; background: linear-gradient(#7d0416 0 46%, #fff 46% 54%, #fff 54% 100%); position: relative; flex: none; }
+.ball::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: 7px; height: 7px; transform: translate(-50%, -50%); border-radius: 50%; background: #fff; border: 2px solid #7d0416; }
+.chip { font-size: 12px; font-weight: 600; color: #fff; border: 1px solid rgba(255,255,255,0.55); border-radius: 999px; padding: 4px 10px; white-space: nowrap; background: rgba(0,0,0,0.18); }
+
+main > h2, main > .sub, main > .row.between h2, main > .row.between .sub, .grid > .sub { color: var(--on-bg); }
+main > .sub, .grid > .sub, main > .row.between .sub { color: var(--on-bg-muted); }
+main { max-width: 760px; margin: 0 auto; padding: 16px 16px 110px; display: flex; flex-direction: column; gap: 16px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+.card h2 { font-size: 18px; font-weight: 800; }
+.card > h2:first-child::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); vertical-align: 1px; }
+.sub { color: var(--muted); font-size: 14px; }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.row.between { justify-content: space-between; }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+
+.hero { display: flex; flex-direction: column; gap: 12px; }
+.hero { border-top: 6px solid var(--yellow); }
+.hero .big { font-family: var(--font-display); font-weight: 800; font-size: 44px; line-height: 1; letter-spacing: -0.02em; color: var(--accent); }
+.hero .big small { font-size: 20px; color: var(--muted); font-weight: 600; }
+.bar { height: 10px; border-radius: 999px; background: var(--tint); overflow: hidden; display: flex; }
+.bar > i { display: block; height: 100%; }
+.bar .a { background: var(--good); }
+.bar .b { background: var(--warn); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.legend b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+
+.filters { display: flex; gap: 8px; flex-wrap: wrap; }
+.fbtn { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 8px 14px; min-height: 40px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.fbtn[aria-pressed="true"] { background: var(--press-bg); color: var(--press-ink); border-color: var(--press-bg); }
+input[type="search"], .field input, .field select, .field textarea { width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--surface); }
+.field textarea { min-height: 90px; resize: vertical; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.tile { text-align: left; border: 1px solid var(--line); border-left: 5px solid var(--line); background: var(--surface); border-radius: 10px; padding: 8px 10px; min-height: 66px; display: flex; flex-direction: column; justify-content: space-between; gap: 2px; min-width: 0; }
+.tile .n { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; display: flex; justify-content: space-between; gap: 4px; }
+.tile .nm { font-weight: 700; font-size: 14px; line-height: 1.15; overflow-wrap: anywhere; }
+.tile.miss { background: var(--tint); border-style: dashed; border-left-style: dashed; }
+.tile.miss .nm { color: var(--muted); font-weight: 600; }
+.tile.mew { border-left-color: var(--good); }
+.tile.other { border-left-color: var(--warn); }
+.tag { font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.tile.mew .tag { color: var(--good); }
+.tile.other .tag { color: var(--warn); }
+
+.counter { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.counter:first-of-type { border-top: 0; }
+.counter .ctl { display: flex; align-items: center; gap: 12px; }
+.counter .ctl b { font-family: var(--font-display); font-size: 26px; min-width: 32px; text-align: center; font-variant-numeric: tabular-nums; }
+.sq { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font-size: 22px; font-weight: 700; }
+
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.stat { border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 12px; }
+.stat .l { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.stat { border-bottom: 3px solid var(--yellow); }
+.stat .v { font-family: var(--font-display); font-weight: 800; font-size: 24px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.pos { color: var(--good); }
+.neg { color: var(--accent); }
+
+.list { display: flex; flex-direction: column; }
+.item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); text-align: left; background: none; border-left: 0; border-right: 0; border-bottom: 0; width: 100%; min-height: 56px; }
+.list .item:first-child { border-top: 0; }
+.item .t { font-weight: 700; overflow-wrap: anywhere; }
+.item .s { font-size: 13px; color: var(--muted); }
+.item .r { text-align: right; flex: none; font-variant-numeric: tabular-nums; font-weight: 700; }
+.pill { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 2px 8px; border: 1px solid var(--line); color: var(--muted); }
+.pill.cand { color: var(--gold); border-color: var(--gold); }
+.pill.sent { color: var(--accent); border-color: var(--accent); }
+.pill.gr { color: var(--good); border-color: var(--good); }
+
+.btn { min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); padding: 10px 16px; font-weight: 700; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.danger { color: var(--accent); border-color: var(--accent); }
+.btn.block { width: 100%; }
+
+nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: var(--surface); border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(4, 1fr); padding-bottom: env(safe-area-inset-bottom); }
+nav.tabs button { background: none; border: 0; padding: 12px 4px; min-height: 56px; font-size: 13px; font-weight: 700; color: var(--muted); display: flex; flex-direction: column; gap: 2px; align-items: center; border-top: 3px solid transparent; }
+nav.tabs button[aria-current="page"] { color: var(--ink); border-top-color: var(--accent); background: var(--tint); }
+nav.tabs .k { font-family: var(--font-display); font-size: 16px; }
+
+.scrim { position: fixed; inset: 0; background: rgba(8, 12, 22, 0.55); z-index: 10; display: flex; align-items: flex-end; justify-content: center; }
+.sheet { background: var(--surface); width: 100%; max-width: 640px; max-height: 92%; overflow: auto; border-radius: 18px 18px 0 0; padding: 18px 16px 28px; display: flex; flex-direction: column; gap: 14px; }
+.sheet .card { background: var(--tint); }
+.sheet h2 { font-size: 20px; font-weight: 800; }
+.form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field.full { grid-column: 1 / -1; }
+.field label { font-size: 13px; font-weight: 700; color: var(--muted); }
+.sect { grid-column: 1 / -1; font-family: var(--font-display); font-weight: 800; font-size: 15px; border-top: 1px solid var(--line); padding-top: 12px; }
+.err { color: var(--accent); font-size: 14px; font-weight: 600; min-height: 1em; }
+.hint { font-size: 13px; color: var(--muted); }
+a { color: inherit; }
+.bgbtn { width: 38px; height: 38px; border-radius: 50%; border: 2px solid #fff; background: linear-gradient(90deg, #fff 0 50%, #2a6bbf 50% 100%); flex: none; padding: 0; }
+.hdr-right { display: flex; align-items: center; gap: 10px; }
+@media (prefers-reduced-motion: no-preference) { .bar > i { transition: width 0.3s; } }
+@media (min-width: 560px) { .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1><span class="ball" aria-hidden="true"></span>My Pokédex</h1>
+  <div class="hdr-right"><span class="chip" id="status" role="status">Saved on this device</span>
+  <button class="bgbtn" id="bgtoggle" data-act="bg" aria-label="Switch background to blue" title="Switch background to blue"></button></div>
+</header>
+<main id="view"></main>
+<nav class="tabs" aria-label="Sections">
+  <button data-act="tab" data-tab="dex"><span class="k">151</span>Pokédex</button>
+  <button data-act="tab" data-tab="upc"><span class="k">30th</span>UPC build</button>
+  <button data-act="tab" data-tab="value"><span class="k">$</span>Value &amp; PSA</button>
+  <button data-act="tab" data-tab="cards"><span class="k">All</span>Cards</button>
+</nav>
+<div id="sheetRoot"></div>
+
+<script>
+"use strict";
+const DEX = "Bulbasaur,Ivysaur,Venusaur,Charmander,Charmeleon,Charizard,Squirtle,Wartortle,Blastoise,Caterpie,Metapod,Butterfree,Weedle,Kakuna,Beedrill,Pidgey,Pidgeotto,Pidgeot,Rattata,Raticate,Spearow,Fearow,Ekans,Arbok,Pikachu,Raichu,Sandshrew,Sandslash,Nidoran♀,Nidorina,Nidoqueen,Nidoran♂,Nidorino,Nidoking,Clefairy,Clefable,Vulpix,Ninetales,Jigglypuff,Wigglytuff,Zubat,Golbat,Oddish,Gloom,Vileplume,Paras,Parasect,Venonat,Venomoth,Diglett,Dugtrio,Meowth,Persian,Psyduck,Golduck,Mankey,Primeape,Growlithe,Arcanine,Poliwag,Poliwhirl,Poliwrath,Abra,Kadabra,Alakazam,Machop,Machoke,Machamp,Bellsprout,Weepinbell,Victreebel,Tentacool,Tentacruel,Geodude,Graveler,Golem,Ponyta,Rapidash,Slowpoke,Slowbro,Magnemite,Magneton,Farfetch'd,Doduo,Dodrio,Seel,Dewgong,Grimer,Muk,Shellder,Cloyster,Gastly,Haunter,Gengar,Onix,Drowzee,Hypno,Krabby,Kingler,Voltorb,Electrode,Exeggcute,Exeggutor,Cubone,Marowak,Hitmonlee,Hitmonchan,Lickitung,Koffing,Weezing,Rhyhorn,Rhydon,Chansey,Tangela,Kangaskhan,Horsea,Seadra,Goldeen,Seaking,Staryu,Starmie,Mr. Mime,Scyther,Jynx,Electabuzz,Magmar,Pinsir,Tauros,Magikarp,Gyarados,Lapras,Ditto,Eevee,Vaporeon,Jolteon,Flareon,Porygon,Omanyte,Omastar,Kabuto,Kabutops,Aerodactyl,Snorlax,Articuno,Zapdos,Moltres,Dratini,Dragonair,Dragonite,Mewtwo,Mew".split(",");
+
+const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+const pad = (n, l = 3) => String(n).padStart(l, "0");
+const SECTIONS = [
+  { id: "main", label: "Main set", slots: range(1, 128).map(i => ({ key: "main-" + i, num: pad(i), number: pad(i) + "/128" })) },
+  { id: "secret", label: "Secret rares", slots: range(129, 161).map(i => ({ key: "secret-" + i, num: pad(i), number: pad(i) + "/128" })) },
+  { id: "classic", label: "Classic Collection", slots: range(1, 30).map(i => ({ key: "classic-" + i, num: "C" + pad(i, 2), number: "" })) },
+  { id: "energy", label: "Energy", slots: range(1, 8).map(i => ({ key: "energy-" + i, num: "E" + i, number: "", name: "Foil Energy" })) },
+  { id: "promo", label: "Promos", slots: [
+    ["upc-pikachu", "Pikachu ex", "UPC Day/Night"], ["upc-espeon", "Espeon ex", "UPC Day"], ["upc-umbreon", "Umbreon ex", "UPC Night"],
+    ["ditto", "Ditto", "Premium Coll."], ["nidorina", "Nidorina", "Elite Trainer Box"], ["eevee", "Eevee", "Blister / KO Coll."],
+    ["exeggutor", "Alolan Exeggutor", "Tech Sticker"], ["lucario", "Lucario", "Tech Sticker"], ["sylveon", "Sylveon ex", "Box"],
+    ["greninja", "Greninja ex", "Box"], ["mew", "Mew", "Figure Coll."], ["mewtwo", "Mewtwo", "Figure Coll."],
+    ["articuno", "Articuno", "Poster Coll."], ["zapdos", "Zapdos", "Poster Coll."], ["moltres", "Moltres", "Poster Coll."]
+  ].map(a => ({ key: "promo-" + a[0], num: a[2], number: "", name: a[1], promo: true })) }
+];
+const VARIANTS = ["Regular", "Reverse Holo", "Holo", "Double Rare (ex)", "Illustration Rare", "Special Illustration Rare", "Hyper Rare", "Pikachu Rare", "Futuristic Rare", "Classic Collection", "Promo", "Other"];
+const CONDS = ["NM", "LP", "MP", "HP", "DMG"];
+const PSA = { none: "Not planned", candidate: "Grading candidate", submitted: "Sent to PSA", graded: "Graded", sold: "Sold" };
+const SETS = { MEW: "151 (English)", "30C": "30th Celebration", OTHER: "Other set" };
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = n => (n == null || isNaN(n)) ? "—" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n);
+const toN = v => { const x = parseFloat(v); return isNaN(x) ? null : x; };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const setLabel = c => c.set === "MEW" ? "151" : c.set === "30C" ? "30th Celebration" : (c.setName || "Other set");
+
+/* ---------- background theme ---------- */
+const BG_KEY = "my-pokedex-bg";
+let bg = "white";
+try { bg = localStorage.getItem(BG_KEY) === "blue" ? "blue" : "white"; } catch (e) {}
+function applyBg() {
+  document.documentElement.setAttribute("data-bg", bg);
+  const b = document.getElementById("bgtoggle"), n = bg === "blue" ? "white" : "blue";
+  if (b) { b.setAttribute("aria-label", "Switch background to " + n); b.title = "Switch background to " + n; }
+}
+
+/* ---------- state + persistence ---------- */
+const LS = "my-pokedex-v1";
+const blank = () => ({ v: 1, updated: 0, cards: [], upc: { day: 1, night: 1 } });
+let S = blank();
+try { const raw = localStorage.getItem(LS); if (raw) { const p = JSON.parse(raw); if (p && Array.isArray(p.cards)) S = Object.assign(blank(), p); } } catch (e) {}
+let remote = null, saveTimer = null, writing = false, dirty = false;
+const ui = { tab: "dex", dexFilter: "all", dexQ: "", sec: "main", cardQ: "", sort: "recent", sheet: null, delArm: false, restoreArm: false };
+
+function setStatus(s) {
+  const t = { synced: "Saved to your account", local: "Saved on this device", saving: "Saving…" };
+  $("#status").textContent = t[s] || t.local;
+}
+function persist() {
+  S.updated = Date.now();
+  try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {}
+  setStatus(remote ? "saving" : "local");
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(pushRemote, 700);
+}
+async function pushRemote() {
+  if (!remote) return;
+  if (writing) { dirty = true; return; }
+  writing = true;
+  try { await remote.set(JSON.parse(JSON.stringify(S))); setStatus("synced"); }
+  catch (e) { setStatus("local"); }
+  writing = false;
+  if (dirty) { dirty = false; pushRemote(); }
+}
+async function connect() {
+  try {
+    const c = window.claude;
+    if (!c || !c.use) return;
+    const [user, db] = await Promise.all([c.use("user"), c.use("db")]);
+    if (!user || !db) return;
+    const id = await user.id();
+    if (!id) return;
+    const ref = db.collection("data/users/" + id).doc("state");
+    const snap = await ref.get();
+    let d = null;
+    try { d = (snap && typeof snap.data === "function") ? snap.data() : snap; } catch (e) {}
+    remote = ref;
+    if (d && Array.isArray(d.cards) && (d.updated || 0) > (S.updated || 0)) {
+      S = Object.assign(blank(), d);
+      try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {}
+      render();
+      setStatus("synced");
+    } else if (S.updated) { await pushRemote(); }
+    else { setStatus("synced"); }
+  } catch (e) { /* stay on this device */ }
+}
+
+function normCard(x) {
+  if (!x || typeof x !== "object" || !x.name) return null;
+  const dex = toN(x.dex);
+  return {
+    id: String(x.id || uid()), added: x.added || Date.now(), slot: x.slot || null, name: String(x.name),
+    dex: dex >= 1 && dex <= 151 ? Math.round(dex) : null, set: ["MEW", "30C", "OTHER"].includes(x.set) ? x.set : "OTHER",
+    setName: String(x.setName || ""), number: String(x.number || ""), variant: x.variant || "Regular", cond: x.cond || "NM",
+    qty: Math.max(1, Math.round(toN(x.qty) || 1)), cost: toN(x.cost), value: toN(x.value), notes: String(x.notes || ""),
+    psa: Object.assign({ status: "none" }, x.psa || {})
+  };
+}
+
+/* ---------- derived data ---------- */
+function dexMap() {
+  const m = {};
+  for (const c of S.cards) {
+    if (c.dex >= 1 && c.dex <= 151 && !(c.psa && c.psa.status === "sold")) {
+      const e = m[c.dex] || (m[c.dex] = { mew: false, cards: [] });
+      e.cards.push(c);
+      if (c.set === "MEW") e.mew = true;
+    }
+  }
+  return m;
+}
+function slotCards(key) { return S.cards.filter(c => c.set === "30C" && c.slot === key); }
+function profit(c) {
+  const p = c.psa || {}, fee = p.fee || 0;
+  if (p.status === "sold") return p.soldFor == null ? null : p.soldFor - (c.cost || 0) - fee;
+  if (p.gradedEst == null) return null;
+  return p.gradedEst - (c.value || 0) - fee;
+}
+function pill(c) {
+  const s = (c.psa && c.psa.status) || "none";
+  if (s === "none") return "";
+  const cls = { candidate: "cand", submitted: "sent", graded: "gr", sold: "gr" }[s];
+  const extra = s === "graded" && c.psa.grade ? " " + esc(c.psa.grade) : "";
+  return `<span class="pill ${cls}">${esc(PSA[s])}${extra}</span>`;
+}
+
+/* ---------- views ---------- */
+function viewDex() {
+  const m = dexMap();
+  let mew = 0, other = 0;
+  for (let n = 1; n <= 151; n++) { if (m[n]) { m[n].mew ? mew++ : other++; } }
+  const miss = 151 - mew - other;
+  const q = ui.dexQ.trim().toLowerCase();
+  const tiles = DEX.map((name, i) => {
+    const n = i + 1, e = m[n], st = !e ? "miss" : e.mew ? "mew" : "other";
+    if (ui.dexFilter === "miss" && st !== "miss") return "";
+    if (ui.dexFilter === "other" && st !== "other") return "";
+    if (ui.dexFilter === "mew" && st !== "mew") return "";
+    if (q && !(name.toLowerCase().includes(q) || String(n).includes(q))) return "";
+    const tag = st === "mew" ? "151" : st === "other" ? "Other set" : "Need";
+    const copies = e && e.cards.length > 1 ? " ×" + e.cards.length : "";
+    return `<button class="tile ${st}" data-act="dex" data-n="${n}" aria-label="${esc(name)}, number ${n}, ${tag}">
+      <span class="n"><span>#${pad(n)}</span><span class="tag">${tag}${copies}</span></span><span class="nm">${esc(name)}</span></button>`;
+  }).join("");
+  const f = (id, label) => `<button class="fbtn" data-act="dexf" data-f="${id}" aria-pressed="${ui.dexFilter === id}">${label}</button>`;
+  return `
+  <section class="card hero" aria-label="Pokédex progress">
+    <div class="sub">Original 151 · Kanto</div>
+    <div class="big num">${mew + other}<small> / 151</small></div>
+    <div class="bar" role="img" aria-label="${mew} from the 151 set, ${other} from other sets, ${miss} missing">
+      <i class="a" style="width:${mew / 1.51}%"></i><i class="b" style="width:${other / 1.51}%"></i></div>
+    <div class="legend">
+      <span><span class="dot" style="background:var(--good)"></span><b>${mew}</b> from 151 set</span>
+      <span><span class="dot" style="background:var(--warn)"></span><b>${other}</b> from other sets</span>
+      <span><span class="dot" style="background:var(--line)"></span><b>${miss}</b> missing</span>
+    </div>
+    <div class="hint">Goal: every slot filled from the 151 set. Orange slots are filled with a card from another set and still need a 151 version.</div>
+  </section>
+  <div class="filters">${f("all", "All")}${f("miss", "Missing")}${f("other", "Need 151 version")}${f("mew", "From 151")}</div>
+  <input type="search" id="dexq" placeholder="Search name or number" value="${esc(ui.dexQ)}" aria-label="Search Pokédex">
+  <div class="grid">${tiles || '<p class="sub">No Pokémon match this filter.</p>'}</div>`;
+}
+
+function viewUpc() {
+  const boxes = (S.upc.day || 0) + (S.upc.night || 0);
+  const secs = SECTIONS.map(s => {
+    const have = s.slots.filter(sl => slotCards(sl.key).length).length;
+    return { s, have };
+  });
+  const cur = SECTIONS.find(s => s.id === ui.sec) || SECTIONS[0];
+  const tiles = cur.slots.map(sl => {
+    const cs = slotCards(sl.key), has = cs.length > 0;
+    const nm = has ? cs[0].name : (sl.name || "");
+    const qty = cs.reduce((a, c) => a + (c.qty || 1), 0);
+    return `<button class="tile ${has ? "mew" : "miss"}" data-act="slot" data-key="${sl.key}" aria-label="${esc((sl.name || "Card") + " " + sl.num + (has ? ", owned" : ", missing"))}">
+      <span class="n"><span>${esc(sl.num)}</span><span class="tag">${has ? "Have" + (qty > 1 ? " ×" + qty : "") : "Need"}</span></span>
+      <span class="nm">${esc(nm) || "&nbsp;"}</span></button>`;
+  }).join("");
+  const ctr = (id, label, v) => `<div class="counter"><div><div class="t" style="font-weight:700">${label}</div><div class="sub">30 packs inside (29 + 1 Classic Collection)</div></div>
+    <div class="ctl"><button class="sq" data-act="upc" data-k="${id}" data-d="-1" aria-label="Fewer ${label}">−</button><b>${v}</b><button class="sq" data-act="upc" data-k="${id}" data-d="1" aria-label="More ${label}">+</button></div></div>`;
+  return `
+  <section class="card">
+    <h2>Ultra-Premium Collection boxes opened</h2>
+    <div class="sub">${boxes} ${boxes === 1 ? "box" : "boxes"} · about ${boxes * 30} packs</div>
+    ${ctr("day", "UPC Day", S.upc.day || 0)}${ctr("night", "UPC Night", S.upc.night || 0)}
+  </section>
+  <section class="card stack">
+    <h2>30th Celebration set</h2>
+    <div class="tiles">${secs.map(x => `<div class="stat"><div class="l">${esc(x.s.label)}</div><div class="v">${x.have}<span class="sub"> / ${x.s.slots.length}</span></div></div>`).join("")}</div>
+    <div class="hint">Slots follow the English set numbering. Secret rare slots run 129 to 161 and may not all be used. Tap a slot to log the card you pulled.</div>
+  </section>
+  <div class="filters">${SECTIONS.map(s => `<button class="fbtn" data-act="sec" data-id="${s.id}" aria-pressed="${s.id === cur.id}">${esc(s.label)}</button>`).join("")}</div>
+  <div class="grid">${tiles}</div>`;
+}
+
+function rowCard(c, extra) {
+  const bits = [setLabel(c)];
+  if (c.number) bits.push("#" + c.number);
+  if (c.variant) bits.push(c.variant);
+  if (c.cond) bits.push(c.cond);
+  if ((c.qty || 1) > 1) bits.push("×" + c.qty);
+  return `<button class="item" data-act="edit" data-id="${c.id}"><span><span class="t">${esc(c.name)}</span> ${pill(c)}<br><span class="s">${esc(bits.join(" · "))}</span></span>
+    <span class="r">${extra || fmt(c.value)}</span></button>`;
+}
+
+function viewValue() {
+  const held = S.cards.filter(c => !(c.psa && c.psa.status === "sold"));
+  const total = held.reduce((a, c) => a + (c.value || 0) * (c.qty || 1), 0);
+  const cost = held.reduce((a, c) => a + (c.cost || 0) * (c.qty || 1), 0);
+  const pipe = held.filter(c => c.psa && (c.psa.status === "candidate" || c.psa.status === "submitted"));
+  const upside = pipe.reduce((a, c) => { const p = profit(c); return a + (p && p > 0 ? p : 0); }, 0);
+  const top = held.filter(c => c.value != null).sort((a, b) => b.value - a.value).slice(0, 10);
+  const grp = st => S.cards.filter(c => c.psa && c.psa.status === st);
+  const pRow = c => { const p = profit(c); return rowCard(c, p == null ? fmt(c.value) : `<span class="${p >= 0 ? "pos" : "neg"}">${p >= 0 ? "+" : ""}${fmt(p)}</span>`); };
+  const block = (st, title, note) => { const g = grp(st); return g.length ? `<section class="card"><h2>${title}</h2><div class="sub">${note}</div><div class="list">${g.sort((a, b) => (profit(b) || -1e9) - (profit(a) || -1e9)).map(pRow).join("")}</div></section>` : ""; };
+  return `
+  <div class="tiles">
+    <div class="stat"><div class="l">Collection value</div><div class="v">${fmt(total)}</div></div>
+    <div class="stat"><div class="l">Total paid</div><div class="v">${fmt(cost)}</div></div>
+    <div class="stat"><div class="l">Cards logged</div><div class="v">${S.cards.reduce((a, c) => a + (c.qty || 1), 0)}</div></div>
+    <div class="stat"><div class="l">PSA upside</div><div class="v ${upside > 0 ? "pos" : ""}">${fmt(upside)}</div></div>
+  </div>
+  <section class="card">
+    <h2>Most valuable cards</h2>
+    <div class="sub">Values are what you enter, per card. Check current sold prices before you submit.</div>
+    <div class="list">${top.length ? top.map(c => rowCard(c)).join("") : '<p class="sub">Add a market value to a card and it will show here.</p>'}</div>
+  </section>
+  ${block("candidate", "Grading candidates", "Upside is expected graded value minus raw value and grading fee, per card.")}
+  ${block("submitted", "Sent to PSA", "Waiting on grades.")}
+  ${block("graded", "Graded", "Back from PSA.")}
+  ${block("sold", "Sold", "Profit is sale price minus what you paid and the grading fee.")}
+  ${!pipe.length && !grp("graded").length && !grp("sold").length ? '<p class="sub">To plan a PSA submission, open a card, set PSA status to Grading candidate, then enter the expected graded value and the grading fee.</p>' : ""}`;
+}
+
+function viewCards() {
+  const q = ui.cardQ.trim().toLowerCase();
+  let list = S.cards.filter(c => !q || (c.name + " " + setLabel(c) + " " + (c.number || "") + " " + (c.variant || "")).toLowerCase().includes(q));
+  if (ui.sort === "value") list.sort((a, b) => (b.value || 0) - (a.value || 0));
+  else if (ui.sort === "name") list.sort((a, b) => a.name.localeCompare(b.name));
+  else if (ui.sort === "set") list.sort((a, b) => (a.number || "").localeCompare(b.number || "", undefined, { numeric: true }) || a.name.localeCompare(b.name));
+  else list.sort((a, b) => (b.added || 0) - (a.added || 0));
+  const so = (id, l) => `<button class="fbtn" data-act="sort" data-s="${id}" aria-pressed="${ui.sort === id}">${l}</button>`;
+  let body;
+  if (ui.sort === "set" && list.length) {
+    const groups = {};
+    for (const c of list) (groups[setLabel(c)] = groups[setLabel(c)] || []).push(c);
+    const order = Object.keys(groups).sort((a, b) => (a === "151" ? -2 : a === "30th Celebration" ? -1 : 0) - (b === "151" ? -2 : b === "30th Celebration" ? -1 : 0) || a.localeCompare(b));
+    body = order.map(k => {
+      const g = groups[k], n = g.reduce((a, c) => a + (c.qty || 1), 0), v = g.reduce((a, c) => a + (c.value || 0) * (c.qty || 1), 0);
+      const title = k === "151" ? "Scarlet & Violet 151" : k;
+      return `<section class="card"><div class="row between"><h2>${esc(title)}</h2><span class="sub num">${n} ${n === 1 ? "card" : "cards"} · ${fmt(v)}</span></div><div class="list">${g.map(c => rowCard(c)).join("")}</div></section>`;
+    }).join("");
+  } else {
+    body = `<section class="card"><div class="list">${list.length ? list.map(c => rowCard(c)).join("") : '<p class="sub">No cards yet. Tap a Pokémon on the Pokédex tab or a slot on the UPC tab to log your first card, or add cards from photos below.</p>'}</div></section>`;
+  }
+  return `
+  <div class="row between"><h2 style="font-size:20px">All cards <span class="sub num">${S.cards.length}</span></h2><button class="btn primary" data-act="add">Add card</button></div>
+  <input type="search" id="cardq" placeholder="Search cards" value="${esc(ui.cardQ)}" aria-label="Search cards">
+  <div class="filters">${so("recent", "Newest")}${so("set", "By set")}${so("value", "Highest value")}${so("name", "Name")}</div>
+  ${body}
+  <section class="card stack">
+    <h2>Add cards from photos</h2>
+    <div class="sub">Send photos of your cards to Claude in the chat. Claude replies with a block of card data. Paste it here to add the cards. Cards already in your Pokédex are skipped, so pasting twice is safe.</div>
+    <div class="field"><label for="addbox">Card data from Claude</label><textarea id="addbox" spellcheck="false" placeholder="Paste the card data here"></textarea></div>
+    <div class="row"><button class="btn primary" data-act="merge">Add these cards</button></div>
+    <div class="err" id="addmsg" role="status">${esc(ui.addMsg || "")}</div>
+  </section>
+  <section class="card stack">
+    <h2>Backup</h2>
+    <div class="sub">Your cards save automatically. Copy a backup to keep your own copy, or paste one to restore.</div>
+    <div class="row"><button class="btn" data-act="export">Copy backup</button><button class="btn ${ui.restoreArm ? "danger" : ""}" data-act="import">${ui.restoreArm ? "Tap again to replace everything" : "Restore from box below"}</button></div>
+    <div class="field"><label for="bk">Backup text</label><textarea id="bk" spellcheck="false" placeholder="Backup appears here after you copy it. Paste a backup here to restore."></textarea></div>
+    <div class="err" id="bkmsg" role="status"></div>
+  </section>`;
+}
+
+function render() {
+  document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === ui.tab ? "page" : "false"));
+  const v = { dex: viewDex, upc: viewUpc, value: viewValue, cards: viewCards }[ui.tab]();
+  const y = window.scrollY;
+  $("#view").innerHTML = v;
+  window.scrollTo(0, y);
+}
+
+/* ---------- sheets ---------- */
+function openSheet(html) { ui.delArm = false; $("#sheetRoot").innerHTML = `<div class="scrim" data-act="close"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`; const f = $("#sheetRoot input, #sheetRoot select, #sheetRoot button.btn"); if (f && f.tagName !== "BUTTON") {} }
+function closeSheet() { $("#sheetRoot").innerHTML = ""; ui.sheet = null; }
+
+function openList(title, sub, cards, defaults) {
+  if (!cards.length) { openForm(null, defaults); return; }
+  ui.sheet = { defaults };
+  openSheet(`<h2>${esc(title)}</h2><div class="sub">${esc(sub)}</div>
+    <div class="card"><div class="list">${cards.map(c => rowCard(c)).join("")}</div></div>
+    <div class="row"><button class="btn primary" data-act="addto">Add another copy or version</button><button class="btn" data-act="close">Done</button></div>`);
+}
+
+function openForm(card, defaults) {
+  const c = card || Object.assign({ id: null, set: "MEW", qty: 1, cond: "NM", variant: "Regular", psa: { status: "none" } }, defaults || {});
+  ui.sheet = { id: c.id, base: c };
+  const p = c.psa || {};
+  const opt = (arr, v) => arr.map(x => `<option${x === v ? " selected" : ""}>${esc(x)}</option>`).join("");
+  const val = v => v == null ? "" : esc(v);
+  const q = encodeURIComponent((c.name || "") + " " + (c.set === "OTHER" ? (c.setName || "") : setLabel(c)));
+  openSheet(`<h2>${c.id ? "Edit card" : "Add card"}</h2>
+  <div class="form">
+    <div class="field"><label for="f-name">Card name</label><input id="f-name" value="${val(c.name)}" autocomplete="off"></div>
+    <div class="field"><label for="f-dex">Pokédex # (1–151)</label><input id="f-dex" type="number" inputmode="numeric" min="1" max="151" value="${val(c.dex)}"></div>
+    <div class="field"><label for="f-set">Set</label><select id="f-set">${Object.keys(SETS).map(k => `<option value="${k}"${k === c.set ? " selected" : ""}>${SETS[k]}</option>`).join("")}</select></div>
+    <div class="field"><label for="f-setname">Set name (other sets)</label><input id="f-setname" value="${val(c.setName)}" placeholder="e.g. Base Set"></div>
+    <div class="field"><label for="f-number">Card number</label><input id="f-number" value="${val(c.number)}" placeholder="e.g. 006/165"></div>
+    <div class="field"><label for="f-variant">Variant</label><select id="f-variant">${opt(VARIANTS, c.variant)}</select></div>
+    <div class="field"><label for="f-cond">Condition</label><select id="f-cond">${opt(CONDS, c.cond)}</select></div>
+    <div class="field"><label for="f-qty">Quantity</label><input id="f-qty" type="number" inputmode="numeric" min="1" value="${val(c.qty || 1)}"></div>
+    <div class="field"><label for="f-cost">Paid each ($)</label><input id="f-cost" type="number" inputmode="decimal" step="0.01" min="0" value="${val(c.cost)}"></div>
+    <div class="field"><label for="f-value">Market value each ($)</label><input id="f-value" type="number" inputmode="decimal" step="0.01" min="0" value="${val(c.value)}"></div>
+    <div class="sect">PSA grading</div>
+    <div class="field"><label for="f-pstatus">Status</label><select id="f-pstatus">${Object.keys(PSA).map(k => `<option value="${k}"${k === (p.status || "none") ? " selected" : ""}>${PSA[k]}</option>`).join("")}</select></div>
+    <div class="field"><label for="f-grade">PSA grade (if graded)</label><input id="f-grade" value="${val(p.grade)}" placeholder="e.g. 10"></div>
+    <div class="field"><label for="f-gest">Expected graded value ($)</label><input id="f-gest" type="number" inputmode="decimal" step="0.01" min="0" value="${val(p.gradedEst)}"></div>
+    <div class="field"><label for="f-fee">Grading cost ($)</label><input id="f-fee" type="number" inputmode="decimal" step="0.01" min="0" value="${val(p.fee)}"></div>
+    <div class="field"><label for="f-sold">Sold for ($)</label><input id="f-sold" type="number" inputmode="decimal" step="0.01" min="0" value="${val(p.soldFor)}"></div>
+    <div class="field full"><label for="f-notes">Notes</label><textarea id="f-notes">${esc(c.notes || "")}</textarea></div>
+  </div>
+  <div class="err" id="ferr" role="alert"></div>
+  <div class="row"><button class="btn primary" data-act="save">Save card</button><button class="btn" data-act="close">Cancel</button>
+  ${c.id ? '<button class="btn danger" data-act="del">Delete</button>' : ""}
+  <a class="hint" href="https://www.tcgplayer.com/search/pokemon/product?q=${q}" target="_blank" rel="noopener">Check price on TCGplayer</a></div>`);
+  setTimeout(() => { const el = $("#f-name"); if (el && !c.name) el.focus(); }, 50);
+}
+
+function saveForm() {
+  const g = id => $("#" + id).value;
+  const name = g("f-name").trim();
+  if (!name) { $("#ferr").textContent = "Enter a card name."; return; }
+  const dex = toN(g("f-dex"));
+  if (dex != null && (dex < 1 || dex > 151 || dex % 1)) { $("#ferr").textContent = "Pokédex number must be a whole number from 1 to 151."; return; }
+  const base = ui.sheet.base || {};
+  const c = {
+    id: base.id || uid(), added: base.added || Date.now(), slot: base.slot || null,
+    name, dex, set: g("f-set"), setName: g("f-setname").trim(), number: g("f-number").trim(), variant: g("f-variant"), cond: g("f-cond"),
+    qty: Math.max(1, Math.round(toN(g("f-qty")) || 1)), cost: toN(g("f-cost")), value: toN(g("f-value")), notes: g("f-notes").trim(),
+    psa: { status: g("f-pstatus"), grade: g("f-grade").trim(), gradedEst: toN(g("f-gest")), fee: toN(g("f-fee")), soldFor: toN(g("f-sold")) }
+  };
+  const i = S.cards.findIndex(x => x.id === c.id);
+  if (i >= 0) S.cards[i] = c; else S.cards.push(c);
+  persist(); closeSheet(); render();
+}
+
+/* ---------- events ---------- */
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-act]");
+  if (!t) return;
+  if (t.classList.contains("scrim") && e.target !== t) return;
+  const a = t.dataset.act;
+  if (a === "bg") { bg = bg === "blue" ? "white" : "blue"; try { localStorage.setItem(BG_KEY, bg); } catch (er) {} applyBg(); }
+  else if (a === "tab") { ui.tab = t.dataset.tab; render(); window.scrollTo(0, 0); }
+  else if (a === "dexf") { ui.dexFilter = t.dataset.f; render(); }
+  else if (a === "sec") { ui.sec = t.dataset.id; render(); }
+  else if (a === "sort") { ui.sort = t.dataset.s; render(); }
+  else if (a === "dex") {
+    const n = +t.dataset.n, name = DEX[n - 1];
+    const cs = S.cards.filter(c => c.dex === n);
+    openList(`#${pad(n)} ${name}`, "Cards you have logged for this Pokémon.", cs, { name, dex: n, set: "MEW", number: pad(n) + "/165" });
+  }
+  else if (a === "slot") {
+    let sl = null; for (const s of SECTIONS) { const f = s.slots.find(x => x.key === t.dataset.key); if (f) { sl = f; break; } }
+    if (!sl) return;
+    const cs = slotCards(sl.key);
+    const defaults = { name: sl.name || "", set: "30C", slot: sl.key, number: sl.number || "", variant: sl.promo ? "Promo" : (sl.key.startsWith("classic") ? "Classic Collection" : "Regular") };
+    openList(`${sl.name || "Card"} ${sl.num}`, "Cards you have logged for this slot.", cs, defaults);
+  }
+  else if (a === "addto") { openForm(null, ui.sheet && ui.sheet.defaults); }
+  else if (a === "add") { openForm(null, { set: "MEW" }); }
+  else if (a === "edit") { const c = S.cards.find(x => x.id === t.dataset.id); if (c) openForm(c); }
+  else if (a === "save") saveForm();
+  else if (a === "close") closeSheet();
+  else if (a === "del") {
+    if (!ui.delArm) { ui.delArm = true; t.textContent = "Tap again to delete"; return; }
+    S.cards = S.cards.filter(c => c.id !== ui.sheet.id); persist(); closeSheet(); render();
+  }
+  else if (a === "upc") { const k = t.dataset.k; S.upc[k] = Math.max(0, (S.upc[k] || 0) + (+t.dataset.d)); persist(); render(); }
+  else if (a === "merge") {
+    const msg = m => { $("#addmsg").textContent = m; };
+    const raw = $("#addbox").value.trim().replace(/^```[a-z]*\s*/i, "").replace(/```\s*$/, "").trim();
+    if (!raw) { msg("Paste the card data from Claude first."); return; }
+    let p; try { p = JSON.parse(raw); } catch (er) { p = null; }
+    const arr = Array.isArray(p) ? p : (p && Array.isArray(p.cards) ? p.cards : null);
+    if (!arr) { msg("That text is not card data. Copy the whole block from Claude and try again."); return; }
+    const ids = new Set(S.cards.map(c => c.id));
+    let added = 0, skipped = 0;
+    for (const x of arr) {
+      const n = normCard(x);
+      if (!n || ids.has(n.id)) { skipped++; continue; }
+      S.cards.push(n); ids.add(n.id); added++;
+    }
+    if (added) persist();
+    ui.addMsg = `Added ${added} ${added === 1 ? "card" : "cards"}` + (skipped ? `, skipped ${skipped} already in your Pokédex or unreadable.` : ".");
+    render();
+  }
+  else if (a === "export") {
+    const txt = JSON.stringify(S); const ta = $("#bk"); ta.value = txt; ta.select();
+    let ok = false; try { navigator.clipboard.writeText(txt).then(() => { $("#bkmsg").textContent = "Backup copied."; }, () => { $("#bkmsg").textContent = "Select the text in the box and copy it."; }); ok = true; } catch (er) {}
+    if (!ok) $("#bkmsg").textContent = "Select the text in the box and copy it.";
+  }
+  else if (a === "import") {
+    const raw = $("#bk").value.trim();
+    if (!raw) { $("#bkmsg").textContent = "Paste a backup into the box first."; return; }
+    let p; try { p = JSON.parse(raw); } catch (er) { p = null; }
+    if (!p || !Array.isArray(p.cards)) { $("#bkmsg").textContent = "That text is not a valid backup."; return; }
+    if (!ui.restoreArm) { ui.restoreArm = true; render(); $("#bk").value = raw; return; }
+    S = Object.assign(blank(), p); ui.restoreArm = false; persist(); render();
+  }
+});
+document.addEventListener("input", e => {
+  if (e.target.id === "dexq") { ui.dexQ = e.target.value; const pos = e.target.selectionStart; render(); const el = $("#dexq"); el.focus(); el.setSelectionRange(pos, pos); }
+  else if (e.target.id === "cardq") { ui.cardQ = e.target.value; const pos = e.target.selectionStart; render(); const el = $("#cardq"); el.focus(); el.setSelectionRange(pos, pos); }
+  else if (e.target.id === "f-dex") {
+    const n = toN(e.target.value), nm = $("#f-name");
+    if (n >= 1 && n <= 151 && nm && !nm.value.trim()) nm.value = DEX[n - 1];
+  }
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#sheetRoot").firstChild) closeSheet(); });
+
+applyBg();
+render();
+setStatus("local");
+connect();
+</script>
+</body>
+</html>
